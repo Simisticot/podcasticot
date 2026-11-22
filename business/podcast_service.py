@@ -76,11 +76,11 @@ class PodcastService:
         for feed in feeds:
             podcast = self.rss_parser.import_feed(feed_url=feed.url)
             feed_latest_episode = self.datastore.get_latest_episode(feed_id=feed.id)
-            new_episode_assets = [
+            new_episode_assets = tuple(
                 episode
                 for episode in podcast.episode_assets
                 if episode.published_date > feed_latest_episode.assets.published_date
-            ]
+            )
             self.datastore.save_episodes(feed_id=feed.id, episodes=new_episode_assets)
 
             self.datastore.update_links(podcast.episode_assets, feed.id)

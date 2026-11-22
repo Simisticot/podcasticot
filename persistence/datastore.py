@@ -178,7 +178,7 @@ class Datastore:
         )
         self.connection.commit()
 
-    def save_episodes(self, feed_id: str, episodes: list[EpisodeAssets]) -> str:
+    def save_episodes(self, feed_id: str, episodes: tuple[EpisodeAssets, ...]) -> str:
         cursor = self.connection.cursor()
         episodes_data = [
             (
@@ -399,7 +399,9 @@ class Datastore:
         )
         return episode
 
-    def update_lengths(self, updated_assets: list[EpisodeAssets], feed_id: str) -> None:
+    def update_lengths(
+        self, updated_assets: tuple[EpisodeAssets, ...], feed_id: str
+    ) -> None:
         cursor = self.connection.cursor()
         updates = [(asset.length, asset.title, feed_id) for asset in updated_assets]
         cursor.executemany(
@@ -408,7 +410,9 @@ class Datastore:
         )
         self.connection.commit()
 
-    def update_links(self, updated_assets: list[EpisodeAssets], feed_id: str) -> None:
+    def update_links(
+        self, updated_assets: tuple[EpisodeAssets, ...], feed_id: str
+    ) -> None:
         cursor = self.connection.cursor()
         updates = [
             (

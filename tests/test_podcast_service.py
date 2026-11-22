@@ -4,40 +4,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from business.entities import User
-from business.podcast import EpisodeAssets, PreviousListen
+from business.podcast import PreviousListen
 from business.podcast_service import PodcastService
 from business.rss import FakeRssParser, PodcastImport
 from business.user_service import UserService
 from persistence.datastore import EpisodeNotFound, UnknownUser
-
-
-class EpisodeAssetFactory:
-    @classmethod
-    def build(
-        cls,
-        title: str | None = None,
-        published_date: datetime | None = None,
-        download_link: str | None = None,
-        description: str | None = None,
-        length: int | None = None,
-    ) -> EpisodeAssets:
-        if description is None:
-            description = "test_description"
-        if published_date is None:
-            published_date = datetime(day=1, month=1, year=2025, hour=12)
-        if download_link is None:
-            download_link = "test_download_link"
-        if title is None:
-            title = "test title"
-        if length is None:
-            length = 60 * 60 * 2
-        return EpisodeAssets(
-            title=title,
-            description=description,
-            download_link=download_link,
-            published_date=published_date,
-            length=length,
-        )
+from tests.conftest import EpisodeAssetFactory
 
 
 def test_save_and_find_user(user_service: UserService) -> None:
@@ -204,10 +176,11 @@ def test_update_single_users_feed(
 
     # add an episode to the fake rss feed
     assert isinstance(service.rss_parser, FakeRssParser)
-    service.rss_parser.imports["this matters"].episode_assets.append(
+
+    service.rss_parser.imports["this matters"].episode_assets += (
         EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2)),
     )
-    service.rss_parser.imports["this is different"].episode_assets.append(
+    service.rss_parser.imports["this is different"].episode_assets += (
         EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2)),
     )
 
@@ -257,11 +230,11 @@ def test_update_all_feeds(
 
     # add an episode to the fake rss feed
     assert isinstance(service.rss_parser, FakeRssParser)
-    service.rss_parser.imports["this matters"].episode_assets.append(
-        EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2))
+    service.rss_parser.imports["this matters"].episode_assets += (
+        EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2)),
     )
-    service.rss_parser.imports["this is different"].episode_assets.append(
-        EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2))
+    service.rss_parser.imports["this is different"].episode_assets += (
+        EpisodeAssetFactory.build(published_date=datetime(year=2000, month=1, day=2)),
     )
 
     service.update_all_feeds()
@@ -278,14 +251,14 @@ def test_play_info(service_factory: Callable[..., PodcastService], alice: User) 
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=1)
                     ),
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=2)
                     ),
-                ],
+                ),
                 cover_art_url="Fake cover url",
             ),
         }
@@ -343,13 +316,13 @@ def test_refreshing_updates_download_links_podcast_title_and_cover_art_url(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         title="this must remain the same",
                         published_date=datetime(year=2000, month=1, day=1),
                         download_link="my_first_cool_link",
                     ),
-                ],
+                ),
                 cover_art_url="Fake cover url",
             ),
         }
@@ -372,13 +345,13 @@ def test_refreshing_updates_download_links_podcast_title_and_cover_art_url(
         imports={
             "this matters": PodcastImport(
                 title="new podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         title="this must remain the same",
                         published_date=datetime(year=2000, month=1, day=1),
                         download_link="my_second_cool_link",
                     ),
-                ],
+                ),
                 cover_art_url="new fake cover url",
             ),
         }

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 class PodcastImport:
     title: str
     cover_art_url: str
-    episode_assets: list[EpisodeAssets]
+    episode_assets: tuple[EpisodeAssets, ...]
 
 
 class RssParser(Protocol):
@@ -38,7 +38,7 @@ class FeedParserRssParser(RssParser):
         return PodcastImport(
             title=feed.feed.title or "missing podcast title",  # type: ignore
             cover_art_url=feed.feed.image["href"] or "missing cover art url",  # type: ignore
-            episode_assets=assets,
+            episode_assets=tuple(assets),
         )
 
 
