@@ -43,13 +43,15 @@ class EpisodeAssetFactory:
         )
 
 
-def PodcastImportFactory(
-    assets: tuple[EpisodeAssets, ...] = (), title: str = "cool podcast title"
+def podcast_import_factory(
+    assets: tuple[EpisodeAssets, ...] = (),
+    title: str = "cool podcast title",
+    cover_art_url: str = "fake cover url",
 ) -> PodcastImport:
     return PodcastImport(
         title=title,
         episode_assets=assets,
-        cover_art_url="fake cover url",
+        cover_art_url=cover_art_url,
     )
 
 

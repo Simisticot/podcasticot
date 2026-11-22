@@ -7,7 +7,7 @@ dev:
 debug:
 	uv run -m pdb cli.py
 type:
-	uv run pyrefly check
+	uv run ty check --output-format concise
 migrate:
 	uv run cli.py migrate
 setpass:

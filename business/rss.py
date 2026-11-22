@@ -36,8 +36,8 @@ class FeedParserRssParser(RssParser):
             logger.info(f"finished loading episode {i} out of {number_of_eps}")
 
         return PodcastImport(
-            title=feed.feed.title or "missing podcast title",  # type: ignore
-            cover_art_url=feed.feed.image["href"] or "missing cover art url",  # type: ignore
+            title=feed.feed.title or "missing podcast title",
+            cover_art_url=feed.feed.image["href"] or "missing cover art url",
             episode_assets=tuple(assets),
         )
 

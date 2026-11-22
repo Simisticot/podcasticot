@@ -28,6 +28,6 @@ project-includes = [
 dev = [
     "pytest==8.2.0",
     "ruff>=0.13.2",
-    "pyrefly>=0.46.0",
+    "ty>=0.0.107",
     "freezegun>=1.5.5",
 ]

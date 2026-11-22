@@ -100,7 +100,7 @@ scheduler = BackgroundScheduler()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None, FastAPI]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings = get_settings()
     if settings.sentry_dsn:
         sentry_sdk.init(

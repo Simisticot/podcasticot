@@ -9,7 +9,7 @@ from business.podcast_service import PodcastService
 from business.rss import FakeRssParser, PodcastImport
 from business.user_service import UserService
 from persistence.datastore import EpisodeNotFound, UnknownUser
-from tests.conftest import EpisodeAssetFactory
+from tests.conftest import EpisodeAssetFactory, podcast_import_factory
 
 
 def test_save_and_find_user(user_service: UserService) -> None:
@@ -32,7 +32,7 @@ def test_cannot_get_other_users_episode(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build(title="cool episode title")],
+                episode_assets=(EpisodeAssetFactory.build(title="cool episode title"),),
                 cover_art_url="fake cover url",
             )
         }
@@ -58,12 +58,12 @@ def test_reverse_home_feed(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=tuple(
                     EpisodeAssetFactory.build(published_date=date)
                     for date in [
                         datetime(day=day, month=1, year=2025) for day in range(1, 3)
                     ]
-                ],
+                ),
                 cover_art_url="fake cover url",
             )
         }
@@ -89,12 +89,12 @@ def test_get_second_feed_page(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=tuple(
                     EpisodeAssetFactory.build(published_date=date)
                     for date in [
                         datetime(day=day, month=1, year=2025) for day in range(1, 21)
                     ]
-                ],
+                ),
                 cover_art_url="fake cover url",
             )
         }
@@ -122,10 +122,8 @@ def test_subscribe_to_feed(
 ) -> None:
     service = service_factory(
         rss_feed_podcasts={
-            "this matters": PodcastImport(
-                title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build()],
-                cover_art_url="Fake cover url",
+            "this matters": podcast_import_factory(
+                assets=(EpisodeAssetFactory.build(),),
             )
         }
     )
@@ -146,20 +144,20 @@ def test_update_single_users_feed(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=1),
-                    )
-                ],
+                    ),
+                ),
                 cover_art_url="Fake cover url",
             ),
             "this is different": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=1),
-                    )
-                ],
+                    ),
+                ),
                 cover_art_url="Fake cover url",
             ),
         }
@@ -200,20 +198,20 @@ def test_update_all_feeds(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=1)
-                    )
-                ],
+                    ),
+                ),
                 cover_art_url="Fake cover url",
             ),
             "this is different": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         published_date=datetime(year=2000, month=1, day=1)
-                    )
-                ],
+                    ),
+                ),
                 cover_art_url="Fake cover url",
             ),
         }
@@ -377,7 +375,7 @@ def test_search_for_episode(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[
+                episode_assets=(
                     EpisodeAssetFactory.build(
                         title="banana apple",
                         description="podcast about bananas and apples",
@@ -386,7 +384,7 @@ def test_search_for_episode(
                         title="strawberry orange",
                         description="podcast about strawberries and oranges",
                     ),
-                ],
+                ),
                 cover_art_url="Fake cover url",
             ),
         }
@@ -407,7 +405,7 @@ def test_home_feed_with_listen_info(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build()],
+                episode_assets=(EpisodeAssetFactory.build(),),
                 cover_art_url="Fake cover url",
             )
         }
@@ -432,7 +430,7 @@ def test_home_feed_filters_out_fully_listened_episodes(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build(length=200)],
+                episode_assets=(EpisodeAssetFactory.build(length=200),),
                 cover_art_url="Fake cover url",
             )
         }
@@ -458,7 +456,7 @@ def test_home_feed_filters_out_almost_fully_listened_episodes(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build(length=200)],
+                episode_assets=(EpisodeAssetFactory.build(length=200),),
                 cover_art_url="Fake cover url",
             )
         }
@@ -484,7 +482,7 @@ def test_fetch_subscribed_feeds(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="title under test",
-                episode_assets=[],
+                episode_assets=(),
                 cover_art_url="cover art under test",
             )
         }
@@ -503,12 +501,12 @@ def test_get_single_feed_in_home(
         rss_feed_podcasts={
             "this matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build(title="skibidi")],
+                episode_assets=(EpisodeAssetFactory.build(title="skibidi"),),
                 cover_art_url="fake cover url",
             ),
             "this also matters": PodcastImport(
                 title="cool podcast title",
-                episode_assets=[EpisodeAssetFactory.build(title="skibido")],
+                episode_assets=(EpisodeAssetFactory.build(title="skibido"),),
                 cover_art_url="other fake cover url",
             ),
         }
