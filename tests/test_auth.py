@@ -2,14 +2,13 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
 from _pytest.fixtures import fixture
 from fastapi.testclient import TestClient
 from freezegun import freeze_time
 
+from business.results import UserNotFound
 from business.user_service import UserService
 from endpoints import app, get_settings
-from persistence.datastore import UnknownUser
 from persistence.migration import migrate
 
 
@@ -161,10 +160,12 @@ def test_logout_deletes_session(
     logout_response = test_client.post("/logout")
     assert logout_response.status_code == 200
 
-    with pytest.raises(UnknownUser):
+    assert isinstance(
         user_service.find_user_by_active_session(
             token=token, current_time=datetime.now(UTC)
-        )
+        ),
+        UserNotFound,
+    )
 
 
 def test_11th_registration_within_an_hour_fails(test_client: TestClient) -> None:

@@ -94,13 +94,17 @@ def user_service(db_connection: sqlite3.Connection) -> UserService:
 
 @pytest.fixture
 def alice(user_service: UserService) -> User:
-    return user_service.register_user(
+    alice = user_service.register_user(
         password_hash="fake_hash", user_email="alice@example.com"
     )
+    assert isinstance(alice, User)
+    return alice
 
 
 @pytest.fixture
 def bob(user_service: UserService) -> User:
-    return user_service.register_user(
+    bob = user_service.register_user(
         password_hash="fake_hash", user_email="bob@example.com"
     )
+    assert isinstance(bob, User)
+    return bob

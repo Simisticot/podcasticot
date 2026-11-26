@@ -6,9 +6,10 @@ import pytest
 from business.entities import User
 from business.podcast import PreviousListen
 from business.podcast_service import PodcastService
+from business.results import UserNotFound
 from business.rss import FakeRssParser, PodcastImport
 from business.user_service import UserService
-from persistence.datastore import EpisodeNotFound, UnknownUser
+from persistence.datastore import EpisodeNotFound
 from tests.conftest import EpisodeAssetFactory, podcast_import_factory
 
 
@@ -16,13 +17,16 @@ def test_save_and_find_user(user_service: UserService) -> None:
     saved_alice = user_service.register_user(
         password_hash="fake_hash", user_email="alice@example.com"
     )
+    assert isinstance(saved_alice, User)
     found_alice = user_service.find_user_by_email("alice@example.com")
+    assert isinstance(found_alice, User)
     assert saved_alice == found_alice
 
 
 def test_find_user_fails_for_nonexistent_user(user_service: UserService) -> None:
-    with pytest.raises(UnknownUser):
-        user_service.find_user_by_email("alice@example.com")
+    assert isinstance(
+        user_service.find_user_by_email("alice@example.com"), UserNotFound
+    )
 
 
 def test_cannot_get_other_users_episode(

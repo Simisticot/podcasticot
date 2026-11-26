@@ -1,9 +1,11 @@
 import argparse
 import sqlite3
 from getpass import getpass
+from typing import assert_never
 
 import uvicorn
 
+from business.results import Success, UserNotFound
 from endpoints import get_settings, user_service
 from persistence.migration import migrate
 
@@ -38,6 +40,13 @@ if __name__ == "__main__":
             email = input("user email:")
             password = getpass("new password:")
             service = user_service()
-            service.set_user_password(user_email=email, new_password=password)
+            result = service.set_user_password(user_email=email, new_password=password)
+            match result:
+                case Success():
+                    print("Set new password")
+                case UserNotFound():
+                    print("User not found")
+                case _:
+                    assert_never(result)
         case _:
             parser.print_help()

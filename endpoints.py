@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from typing import assert_never
 
 import sentry_sdk
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -15,16 +16,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from auth import auth
 from auth.auth import hash_password, hash_session_token
-from business.entities import User
+from business.entities import LoginCandidate, User
 from business.podcast import Feed, PlayInfo
 from business.podcast_service import PodcastService
+from business.results import TooManyRegistrations, UserAlreadyExists, UserNotFound
 from business.rss import FeedParserRssParser
-from business.user_service import TooManyRegistrations, UserService
+from business.user_service import UserService
 from persistence.datastore import (
     Datastore,
     EpisodeNotFound,
-    UnknownUser,
-    UserAlreadyExists,
 )
 
 logging.basicConfig(
@@ -131,13 +131,19 @@ def authenticated_user(
     session=Cookie(""),
     service: UserService = Depends(user_service),
 ) -> User:
-    try:
-        return service.find_user_by_active_session(
-            token=session, current_time=datetime.now(UTC)
-        )
-    except UnknownUser:
-        response.delete_cookie("session")
-        raise Unauthorized(detail="invalid session")
+    result = service.find_user_by_active_session(
+        token=session, current_time=datetime.now(UTC)
+    )
+    match result:
+        case User():
+            return result
+
+        case UserNotFound():
+            response.delete_cookie("session")
+            raise Unauthorized(detail="invalid session")
+
+        case _:
+            assert_never(result)
 
 
 class Credentials(BaseModel):
@@ -170,18 +176,22 @@ def register(
         registration.secret_admission_string, settings.secret_admission_string
     ):
         raise BadRequest(detail="Wrong secret admission string")
-    try:
-        service.register_user(
-            user_email=registration.credentials.email,
-            password_hash=hash_password(password=registration.credentials.password),
-        )
-        return "Welcome :)"
-    except UserAlreadyExists:
-        raise BadRequest(detail="Email already taken")
-    except TooManyRegistrations:
-        raise TooManyRequests(
-            detail="Too many registrations recently, come back some other day"
-        )
+
+    result = service.register_user(
+        user_email=registration.credentials.email,
+        password_hash=hash_password(password=registration.credentials.password),
+    )
+    match result:
+        case TooManyRegistrations():
+            raise TooManyRequests(
+                detail="Too many registrations recently, come back some other day"
+            )
+        case UserAlreadyExists():
+            raise BadRequest(detail="Email already taken")
+        case User():
+            return "Welcome :)"
+        case _:
+            assert_never(result)
 
 
 @app.post("/login")
@@ -190,34 +200,41 @@ def login(
     response: Response,
     service: UserService = Depends(user_service),
 ) -> str:
-    try:
-        candidate = service.get_login_candidate(credentials.email)
-        if candidate.failed_logins > 3:
-            raise TooManyRequests(detail="Too many failed attempts, come back later")
-        if auth.password_is_valid(
-            password=credentials.password, hash=candidate.password_hash
-        ):
-            session_token = secrets.token_urlsafe(32)
-            session_token_hash = hash_session_token(session_token)
-            service.create_session(
-                token_hash=session_token_hash,
-                user_id=candidate.user.id,
-                expires_at=datetime.now(UTC) + timedelta(days=30),
-            )
-            response.set_cookie(
-                key="session",
-                value=session_token,
-                httponly=True,
-                secure=True,
-                samesite="lax",
-                max_age=30 * 24 * 60 * 60,  # a month
-            )
-            return "You are now logged in"
-        else:
-            service.add_failed_login(user_id=candidate.user.id)
+    result = service.get_login_candidate(credentials.email)
+    match result:
+        case UserNotFound():
             raise BadRequest(detail="Wrong credentials")
-    except UnknownUser:
-        raise BadRequest(detail="Wrong credentials")
+
+        case LoginCandidate():
+            if result.failed_logins > 3:
+                raise TooManyRequests(
+                    detail="Too many failed attempts, come back later"
+                )
+            if auth.password_is_valid(
+                password=credentials.password, hash=result.password_hash
+            ):
+                session_token = secrets.token_urlsafe(32)
+                session_token_hash = hash_session_token(session_token)
+                service.create_session(
+                    token_hash=session_token_hash,
+                    user_id=result.user.id,
+                    expires_at=datetime.now(UTC) + timedelta(days=30),
+                )
+                response.set_cookie(
+                    key="session",
+                    value=session_token,
+                    httponly=True,
+                    secure=True,
+                    samesite="lax",
+                    max_age=30 * 24 * 60 * 60,  # a month
+                )
+                return "You are now logged in"
+
+            else:
+                service.add_failed_login(user_id=result.user.id)
+                raise BadRequest(detail="Wrong credentials")
+        case _:
+            assert_never(result)
 
 
 @app.post("/logout")

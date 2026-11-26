@@ -4,18 +4,19 @@ from uuid import uuid4
 
 from business.entities import LoginCandidate, Subscription, User
 from business.podcast import Episode, EpisodeAssets, Feed, PlayInfo, PreviousListen
-
-
-class UserAlreadyExists(Exception): ...
+from business.results import (
+    LoginResult,
+    PersistRegistrationResult,
+    UserAlreadyExists,
+    UserNotFound,
+    UserResult,
+)
 
 
 class SubscriptionAlreadyExists(Exception): ...
 
 
 class EpisodeNotFound(Exception): ...
-
-
-class UnknownUser(Exception): ...
 
 
 class Datastore:
@@ -43,7 +44,7 @@ class Datastore:
 
     def get_user_from_active_session(
         self, token_hash: str, current_time: datetime
-    ) -> User:
+    ) -> UserResult:
         cursor = self.connection.cursor()
         cursor.execute(
             "select id, email from user u join session s on u.id = s.user_id where s.token_hash = ? and s.expires_at > ?;",
@@ -54,7 +55,7 @@ class Datastore:
         )
         result = cursor.fetchone()
         if result is None:
-            raise UnknownUser
+            return UserNotFound()
         return User(id=result[0], email=result[1])
 
     def set_user_password(self, user_email: str, new_hash: str) -> None:
@@ -78,7 +79,7 @@ class Datastore:
 
     def register_user(
         self, id: str, email: str, password_hash: str, created_at: datetime
-    ) -> User:
+    ) -> PersistRegistrationResult:
         cursor = self.connection.cursor()
         try:
             cursor.execute(
@@ -86,21 +87,23 @@ class Datastore:
                 (id, email, password_hash, int(created_at.timestamp())),
             )
         except sqlite3.IntegrityError:
-            raise UserAlreadyExists
+            return UserAlreadyExists()
+
         self.connection.commit()
+
         return User(id=id, email=email)
 
-    def get_user_by_email(self, email: str) -> User:
+    def get_user_by_email(self, email: str) -> UserResult:
         cursor = self.connection.cursor()
         cursor.execute("SELECT id, email FROM user WHERE email = ?;", (email,))
         result = cursor.fetchone()
         if result is None:
-            raise UnknownUser
+            return UserNotFound()
         return User(id=result[0], email=result[1])
 
     def get_login_candidate(
         self, email: str, failed_login_cutoff: datetime
-    ) -> LoginCandidate:
+    ) -> LoginResult:
         cursor = self.connection.cursor()
         cursor.execute(
             "select id, email, password_hash from user where email = ?;",
@@ -108,7 +111,7 @@ class Datastore:
         )
         user_result = cursor.fetchone()
         if user_result is None:
-            raise UnknownUser
+            return UserNotFound()
         user = User(id=user_result[0], email=user_result[1])
         cursor.execute(
             "select count(*) from failed_login where user_id = ? and failed_at > ?;",
