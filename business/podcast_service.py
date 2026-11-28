@@ -1,9 +1,11 @@
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import assert_never
 from uuid import uuid4
 
 from business.podcast import Episode, Feed, PlayInfo
+from business.results import EpisodeNotFound, EpisodeResult, SubscribeResult
 from business.rss import RssParser
 from persistence.datastore import Datastore
 
@@ -35,7 +37,7 @@ class PodcastService:
             feed_id=feed_id,
         )
 
-    def subscribe_user_to_podcast(self, user_id: str, feed_url: str) -> None:
+    def subscribe_user_to_podcast(self, user_id: str, feed_url: str) -> SubscribeResult:
         podcast = self.rss_parser.import_feed(feed_url)
         feed_id = str(uuid4())
         self.datastore.save_episodes(feed_id=feed_id, episodes=podcast.episode_assets)
@@ -45,18 +47,10 @@ class PodcastService:
             cover_art_url=podcast.cover_art_url,
             title=podcast.title,
         )
-        self.datastore.subscribe(user_id=user_id, feed_id=feed_id)
+        return self.datastore.subscribe(user_id=user_id, feed_id=feed_id)
 
-    def get_episode(self, episode_id: str, user_id: str) -> Episode:
-        episode = self.datastore.get_episode(episode_id=episode_id, user_id=user_id)
-        return episode
-
-    def get_play_information(self, episode_id: str, user_id: str) -> PlayInfo:
-        episode = self.datastore.get_episode(episode_id=episode_id, user_id=user_id)
-        previous_listen = self.datastore.get_previous_listen(
-            user_id=user_id, episode_id=episode_id
-        )
-        return PlayInfo(episode=episode, previous_listen=previous_listen)
+    def get_episode(self, episode_id: str, user_id: str) -> EpisodeResult:
+        return self.datastore.get_episode(episode_id=episode_id, user_id=user_id)
 
     def update_current_play_time(
         self, episode_id: str, user_id: str, seconds: int
@@ -75,12 +69,21 @@ class PodcastService:
     def _update_feeds(self, feeds: list[Feed]) -> None:
         for feed in feeds:
             podcast = self.rss_parser.import_feed(feed_url=feed.url)
-            feed_latest_episode = self.datastore.get_latest_episode(feed_id=feed.id)
-            new_episode_assets = tuple(
-                episode
-                for episode in podcast.episode_assets
-                if episode.published_date > feed_latest_episode.assets.published_date
-            )
+            latest_episode_result = self.datastore.get_latest_episode(feed_id=feed.id)
+            match latest_episode_result:
+                case EpisodeNotFound():
+                    # couldn't find latest so assume all episodes are new
+                    new_episode_assets = podcast.episode_assets
+                case Episode():
+                    new_episode_assets = tuple(
+                        episode
+                        for episode in podcast.episode_assets
+                        if episode.published_date
+                        > latest_episode_result.assets.published_date
+                    )
+                case _:
+                    assert_never(latest_episode_result)
+
             self.datastore.save_episodes(feed_id=feed.id, episodes=new_episode_assets)
 
             self.datastore.update_links(podcast.episode_assets, feed.id)

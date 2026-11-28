@@ -17,14 +17,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from auth import auth
 from auth.auth import hash_password, hash_session_token
 from business.entities import LoginCandidate, User
-from business.podcast import Feed, PlayInfo
+from business.podcast import Episode, Feed, PlayInfo
 from business.podcast_service import PodcastService
-from business.results import TooManyRegistrations, UserAlreadyExists, UserNotFound
+from business.results import (
+    EpisodeNotFound,
+    TooManyRegistrations,
+    UserAlreadyExists,
+    UserNotFound,
+)
 from business.rss import FeedParserRssParser
 from business.user_service import UserService
 from persistence.datastore import (
     Datastore,
-    EpisodeNotFound,
 )
 
 logging.basicConfig(
@@ -286,12 +290,15 @@ def listened(
     user: User = Depends(authenticated_user),
     service: PodcastService = Depends(podcast_service),
 ) -> str:
-    try:
-        service.get_episode(episode_id, user.id)
-    except EpisodeNotFound:
-        raise HTTPException(status_code=404, detail="Episode not found")
-    service.update_current_play_time(episode_id, user.id, seconds_listened)
-    return f"updated playtime to {seconds_listened}"
+    episode_result = service.get_episode(episode_id, user.id)
+    match episode_result:
+        case Episode():
+            service.update_current_play_time(episode_id, user.id, seconds_listened)
+            return f"updated playtime to {seconds_listened}"
+        case EpisodeNotFound():
+            raise HTTPException(status_code=404, detail="Episode not found")
+        case _:
+            assert_never(episode_result)
 
 
 @app.post("/refresh")

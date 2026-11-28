@@ -5,18 +5,17 @@ from uuid import uuid4
 from business.entities import LoginCandidate, Subscription, User
 from business.podcast import Episode, EpisodeAssets, Feed, PlayInfo, PreviousListen
 from business.results import (
+    EpisodeNotFound,
+    EpisodeResult,
     LoginResult,
     PersistRegistrationResult,
+    SubscribeResult,
+    SubscriptionAlreadyExists,
+    Success,
     UserAlreadyExists,
     UserNotFound,
     UserResult,
 )
-
-
-class SubscriptionAlreadyExists(Exception): ...
-
-
-class EpisodeNotFound(Exception): ...
 
 
 class Datastore:
@@ -132,7 +131,7 @@ class Datastore:
         )
         self.connection.commit()
 
-    def subscribe(self, user_id: str, feed_id: str) -> None:
+    def subscribe(self, user_id: str, feed_id: str) -> SubscribeResult:
         cursor = self.connection.cursor()
         try:
             cursor.execute(
@@ -140,8 +139,9 @@ class Datastore:
                 (user_id, feed_id),
             )
         except sqlite3.IntegrityError:
-            raise SubscriptionAlreadyExists
+            return SubscriptionAlreadyExists()
         self.connection.commit()
+        return Success()
 
     def find_subscriptions(self, user_id: str) -> list[Subscription]:
         cursor = self.connection.cursor()
@@ -275,7 +275,7 @@ class Datastore:
             ]
         return episodes
 
-    def get_episode(self, episode_id: str, user_id: str) -> Episode:
+    def get_episode(self, episode_id: str, user_id: str) -> EpisodeResult:
         cursor = self.connection.cursor()
         cursor.execute(
             "select episode.title, episode.feed_id, description, download_link, published_date, length, podcast_feed.cover_art_url from episode join podcast_feed on podcast_feed.id = episode.feed_id join subscription on subscription.feed_id = podcast_feed.id where episode_id = ? and subscription.user_id = ?;",
@@ -286,7 +286,7 @@ class Datastore:
         )
         result = cursor.fetchone()
         if result is None:
-            raise EpisodeNotFound
+            return EpisodeNotFound()
 
         assets = EpisodeAssets(
             title=result[0],
@@ -379,7 +379,7 @@ class Datastore:
         ]
         return feeds
 
-    def get_latest_episode(self, feed_id: str) -> Episode:
+    def get_latest_episode(self, feed_id: str) -> EpisodeResult:
         cursor = self.connection.cursor()
         cursor.execute(
             "select episode_id, episode.feed_id, episode.title, description ,download_link, published_date, length, podcast_feed.cover_art_url from episode join podcast_feed on episode.feed_id = podcast_feed.id where feed_id = ? order by published_date desc limit 1;",
@@ -387,7 +387,7 @@ class Datastore:
         )
         result = cursor.fetchone()
         if result is None:
-            raise EpisodeNotFound
+            return EpisodeNotFound()
         episode = Episode(
             id=result[0],
             feed_id=result[1],

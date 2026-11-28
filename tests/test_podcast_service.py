@@ -1,15 +1,12 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-import pytest
-
 from business.entities import User
 from business.podcast import PreviousListen
 from business.podcast_service import PodcastService
-from business.results import UserNotFound
+from business.results import EpisodeNotFound, UserNotFound
 from business.rss import FakeRssParser, PodcastImport
 from business.user_service import UserService
-from persistence.datastore import EpisodeNotFound
 from tests.conftest import EpisodeAssetFactory, podcast_import_factory
 
 
@@ -47,8 +44,10 @@ def test_cannot_get_other_users_episode(
     feed = service.get_user_home_feed(user_id=alice.id, page=1)
     assert len(feed) == 1
 
-    with pytest.raises(EpisodeNotFound):
-        service.get_episode(user_id=bob.id, episode_id=feed[0].episode.id)
+    assert isinstance(
+        service.get_episode(user_id=bob.id, episode_id=feed[0].episode.id),
+        EpisodeNotFound,
+    )
 
     bobs_feed = service.get_user_home_feed(user_id=bob.id, page=1, search="title")
 
@@ -272,9 +271,8 @@ def test_play_info(service_factory: Callable[..., PodcastService], alice: User) 
     service.update_current_play_time(
         user_id=alice.id, episode_id=play_info.episode.id, seconds=30
     )
-    play_info = service.get_play_information(
-        user_id=alice.id, episode_id=play_info.episode.id
-    )
+    alices_updated_feed = service.get_user_home_feed(user_id=alice.id, page=1)
+    play_info = alices_updated_feed[0]
     assert play_info.previous_listen is not None
     assert play_info.previous_listen.time_listened == timedelta(seconds=30)
 
