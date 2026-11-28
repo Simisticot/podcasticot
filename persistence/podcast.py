@@ -1,5 +1,7 @@
 import sqlite3
+from abc import abstractmethod
 from datetime import datetime
+from typing import Protocol
 from uuid import uuid4
 
 from business.entities import Subscription
@@ -13,7 +15,63 @@ from business.results import (
 )
 
 
-class Datastore:
+class PodcastRepository(Protocol):
+    @abstractmethod
+    def subscribe(self, user_id: str, feed_id: str) -> SubscribeResult: ...
+    @abstractmethod
+    def find_subscriptions(self, user_id: str) -> list[Subscription]: ...
+    @abstractmethod
+    def save_podcast_feed(
+        self, feed_id: str, feed_url: str, cover_art_url: str, title: str
+    ) -> None: ...
+    @abstractmethod
+    def update_podcast_feed(
+        self, feed_id: str, feed_url: str, cover_art_url: str, title: str
+    ) -> None: ...
+    @abstractmethod
+    def save_episodes(
+        self, feed_id: str, episodes: tuple[EpisodeAssets, ...]
+    ) -> str: ...
+    @abstractmethod
+    def get_user_home_feed(
+        self,
+        user_id: str,
+        number_of_episodes: int,
+        page: int,
+        search: str | None,
+        include_finished: bool | None,
+        chronological: bool,
+        feed_id: str | None = None,
+    ) -> list[PlayInfo]: ...
+    @abstractmethod
+    def get_episode(self, episode_id: str, user_id: str) -> EpisodeResult: ...
+    @abstractmethod
+    def set_current_time(
+        self, episode_id: str, user_id: str, seconds: int, time: datetime
+    ) -> None: ...
+    @abstractmethod
+    def get_previous_listen(
+        self, user_id: str, episode_id: str
+    ) -> PreviousListen | None: ...
+    @abstractmethod
+    def get_latest_listen_play_info(self, user_id: str) -> PlayInfo | None: ...
+    @abstractmethod
+    def get_user_subscribed_feeds(self, user_id) -> list[Feed]: ...
+    @abstractmethod
+    def get_all_feeds(self) -> list[Feed]: ...
+    @abstractmethod
+    def get_latest_episode(self, feed_id: str) -> EpisodeResult: ...
+    @abstractmethod
+    def update_lengths(
+        self, updated_assets: tuple[EpisodeAssets, ...], feed_id: str
+    ) -> None: ...
+    @abstractmethod
+    def update_links(
+        self, updated_assets: tuple[EpisodeAssets, ...], feed_id: str
+    ) -> None: ...
+
+
+class SqlitePodcastRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
 

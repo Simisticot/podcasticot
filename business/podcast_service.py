@@ -7,14 +7,14 @@ from uuid import uuid4
 from business.podcast import Episode, Feed, PlayInfo
 from business.results import EpisodeNotFound, EpisodeResult, SubscribeResult
 from business.rss import RssParser
-from persistence.datastore import Datastore
+from persistence.podcast import PodcastRepository
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass
 class PodcastService:
-    datastore: Datastore
+    repository: PodcastRepository
     rss_parser: RssParser
 
     def get_user_home_feed(
@@ -27,7 +27,7 @@ class PodcastService:
         include_finished: bool | None = False,
     ) -> list[PlayInfo]:
         logger.info("fetching home feed")
-        return self.datastore.get_user_home_feed(
+        return self.repository.get_user_home_feed(
             user_id=user_id,
             number_of_episodes=10,
             page=page,
@@ -40,22 +40,22 @@ class PodcastService:
     def subscribe_user_to_podcast(self, user_id: str, feed_url: str) -> SubscribeResult:
         podcast = self.rss_parser.import_feed(feed_url)
         feed_id = str(uuid4())
-        self.datastore.save_episodes(feed_id=feed_id, episodes=podcast.episode_assets)
-        self.datastore.save_podcast_feed(
+        self.repository.save_episodes(feed_id=feed_id, episodes=podcast.episode_assets)
+        self.repository.save_podcast_feed(
             feed_id=feed_id,
             feed_url=feed_url,
             cover_art_url=podcast.cover_art_url,
             title=podcast.title,
         )
-        return self.datastore.subscribe(user_id=user_id, feed_id=feed_id)
+        return self.repository.subscribe(user_id=user_id, feed_id=feed_id)
 
     def get_episode(self, episode_id: str, user_id: str) -> EpisodeResult:
-        return self.datastore.get_episode(episode_id=episode_id, user_id=user_id)
+        return self.repository.get_episode(episode_id=episode_id, user_id=user_id)
 
     def update_current_play_time(
         self, episode_id: str, user_id: str, seconds: int
     ) -> None:
-        self.datastore.set_current_time(
+        self.repository.set_current_time(
             episode_id=episode_id,
             user_id=user_id,
             seconds=seconds,
@@ -63,13 +63,13 @@ class PodcastService:
         )
 
     def update_user_feeds(self, user_id: str) -> None:
-        feeds = self.datastore.get_user_subscribed_feeds(user_id)
+        feeds = self.repository.get_user_subscribed_feeds(user_id)
         self._update_feeds(feeds)
 
     def _update_feeds(self, feeds: list[Feed]) -> None:
         for feed in feeds:
             podcast = self.rss_parser.import_feed(feed_url=feed.url)
-            latest_episode_result = self.datastore.get_latest_episode(feed_id=feed.id)
+            latest_episode_result = self.repository.get_latest_episode(feed_id=feed.id)
             match latest_episode_result:
                 case EpisodeNotFound():
                     # couldn't find latest so assume all episodes are new
@@ -84,16 +84,16 @@ class PodcastService:
                 case _:
                     assert_never(latest_episode_result)
 
-            self.datastore.save_episodes(feed_id=feed.id, episodes=new_episode_assets)
+            self.repository.save_episodes(feed_id=feed.id, episodes=new_episode_assets)
 
-            self.datastore.update_links(podcast.episode_assets, feed.id)
-            self.datastore.update_lengths(podcast.episode_assets, feed.id)
+            self.repository.update_links(podcast.episode_assets, feed.id)
+            self.repository.update_lengths(podcast.episode_assets, feed.id)
 
             if (
                 feed.cover_art_url != podcast.cover_art_url
                 or feed.title != podcast.title
             ):
-                self.datastore.update_podcast_feed(
+                self.repository.update_podcast_feed(
                     title=podcast.title,
                     cover_art_url=podcast.cover_art_url,
                     feed_url=feed.url,
@@ -101,11 +101,11 @@ class PodcastService:
                 )
 
     def update_all_feeds(self) -> None:
-        feeds = self.datastore.get_all_feeds()
+        feeds = self.repository.get_all_feeds()
         self._update_feeds(feeds)
 
     def get_latest_listen_play_info(self, user_id: str) -> PlayInfo | None:
-        return self.datastore.get_latest_listen_play_info(user_id)
+        return self.repository.get_latest_listen_play_info(user_id)
 
     def get_user_subscribed_feeds(self, user_id: str) -> list[Feed]:
-        return self.datastore.get_user_subscribed_feeds(user_id)
+        return self.repository.get_user_subscribed_feeds(user_id)

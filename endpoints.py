@@ -27,10 +27,8 @@ from business.results import (
 )
 from business.rss import FeedParserRssParser
 from business.user_service import UserService
-from persistence.datastore import (
-    Datastore,
-)
-from persistence.user import UserRepository
+from persistence.podcast import SqlitePodcastRepository
+from persistence.user import SqliteUserRepository
 
 logging.basicConfig(
     level=logging.INFO,
@@ -67,14 +65,15 @@ def database_connection(
 def user_service(
     connection: sqlite3.Connection = Depends(database_connection),
 ) -> UserService:
-    return UserService(repository=UserRepository(connection=connection))
+    return UserService(repository=SqliteUserRepository(connection=connection))
 
 
 def podcast_service(
     connection: sqlite3.Connection = Depends(database_connection),
 ) -> PodcastService:
     return PodcastService(
-        datastore=Datastore(connection=connection), rss_parser=FeedParserRssParser()
+        repository=SqlitePodcastRepository(connection=connection),
+        rss_parser=FeedParserRssParser(),
     )
 
 

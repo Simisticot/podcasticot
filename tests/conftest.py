@@ -10,9 +10,9 @@ from business.podcast import EpisodeAssets
 from business.podcast_service import PodcastService
 from business.rss import FakeRssParser, PodcastImport
 from business.user_service import UserService
-from persistence.datastore import Datastore
 from persistence.migration import migrate
-from persistence.user import UserRepository
+from persistence.podcast import SqlitePodcastRepository
+from persistence.user import SqliteUserRepository
 
 
 class EpisodeAssetFactory:
@@ -64,7 +64,7 @@ def service_factory(db_connection: sqlite3.Connection) -> Callable[..., PodcastS
         if rss_feed_podcasts is None:
             rss_feed_podcasts = {}
         return PodcastService(
-            datastore=Datastore(connection=db_connection),
+            repository=SqlitePodcastRepository(connection=db_connection),
             rss_parser=FakeRssParser(imports=rss_feed_podcasts),
         )
 
@@ -90,7 +90,7 @@ def service(service_factory: Callable[..., PodcastService]) -> PodcastService:
 
 @pytest.fixture
 def user_service(db_connection: sqlite3.Connection) -> UserService:
-    return UserService(repository=UserRepository(connection=db_connection))
+    return UserService(repository=SqliteUserRepository(connection=db_connection))
 
 
 @pytest.fixture

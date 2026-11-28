@@ -1,5 +1,7 @@
 import sqlite3
+from abc import abstractmethod
 from datetime import datetime
+from typing import Protocol
 
 from business.entities import LoginCandidate, User
 from business.results import (
@@ -11,7 +13,44 @@ from business.results import (
 )
 
 
-class UserRepository:
+class UserRepository(Protocol):
+    @abstractmethod
+    def create_session(
+        self, token_hash: str, user_id: str, expires_at: datetime
+    ) -> None: ...
+
+    @abstractmethod
+    def delete_all_sessions(self, user_id: str) -> None: ...
+
+    @abstractmethod
+    def get_user_from_active_session(
+        self, token_hash: str, current_time: datetime
+    ) -> UserResult: ...
+
+    @abstractmethod
+    def set_user_password(self, user_email: str, new_hash: str) -> None: ...
+
+    @abstractmethod
+    def count_accounts_registered_after(self, point: datetime) -> int: ...
+
+    @abstractmethod
+    def register_user(
+        self, id: str, email: str, password_hash: str, created_at: datetime
+    ) -> PersistRegistrationResult: ...
+
+    @abstractmethod
+    def get_user_by_email(self, email: str) -> UserResult: ...
+
+    @abstractmethod
+    def get_login_candidate(
+        self, email: str, failed_login_cutoff: datetime
+    ) -> LoginResult: ...
+
+    @abstractmethod
+    def add_failed_login(self, user_id: str, failure_time: datetime) -> None: ...
+
+
+class SqliteUserRepository(UserRepository):
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
 
