@@ -8,6 +8,7 @@ def migrate(conn: sqlite3.Connection):
     conn.execute("""
         create table if not exists schema_version ( version text primary key)
                  """)
+    conn.execute("pragma foreign_keys = off")
     applied = {row[0] for row in conn.execute("select version from schema_version")}
     migrations = sorted(Path(MIGRATIONS_DIR).glob("*.sql"))
 
