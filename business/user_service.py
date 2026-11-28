@@ -14,34 +14,34 @@ from business.results import (
     UserNotFound,
     UserResult,
 )
-from persistence.datastore import Datastore
+from persistence.user import UserRepository
 
 
 @dataclass
 class UserService:
-    datastore: Datastore
+    repository: UserRepository
 
     def find_user_by_email(self, user_email: str) -> UserResult:
-        return self.datastore.get_user_by_email(email=user_email)
+        return self.repository.get_user_by_email(email=user_email)
 
     def get_login_candidate(self, user_email: str) -> LoginResult:
-        return self.datastore.get_login_candidate(
+        return self.repository.get_login_candidate(
             email=user_email,
             failed_login_cutoff=datetime.now(UTC) - timedelta(hours=1),
         )
 
     def add_failed_login(self, user_id: str) -> None:
         failure_time = datetime.now(UTC)
-        self.datastore.add_failed_login(user_id=user_id, failure_time=failure_time)
+        self.repository.add_failed_login(user_id=user_id, failure_time=failure_time)
 
     def set_user_password(
         self, user_email: str, new_password: str
     ) -> SetPasswordResult:
-        result = self.datastore.get_user_by_email(email=user_email)
+        result = self.repository.get_user_by_email(email=user_email)
         match result:
             case User(id=id, email=email):
-                self.datastore.delete_all_sessions(user_id=id)
-                self.datastore.set_user_password(
+                self.repository.delete_all_sessions(user_id=id)
+                self.repository.set_user_password(
                     user_email=email, new_hash=hash_password(password=new_password)
                 )
                 return Success()
@@ -51,19 +51,19 @@ class UserService:
                 assert_never(result)
 
     def delete_all_sessions(self, user_id: str) -> None:
-        self.datastore.delete_all_sessions(user_id=user_id)
+        self.repository.delete_all_sessions(user_id=user_id)
 
     def find_user_by_active_session(
         self, token: str, current_time: datetime
     ) -> UserResult:
-        return self.datastore.get_user_from_active_session(
+        return self.repository.get_user_from_active_session(
             token_hash=hash_session_token(token), current_time=current_time
         )
 
     def create_session(
         self, token_hash: str, user_id: str, expires_at: datetime
     ) -> None:
-        self.datastore.create_session(
+        self.repository.create_session(
             token_hash=token_hash, user_id=user_id, expires_at=expires_at
         )
 
@@ -71,7 +71,7 @@ class UserService:
         now = datetime.now(UTC)
         hour_ago = now - timedelta(hours=1)
         num_accounts_registered_in_last_hour = (
-            self.datastore.count_accounts_registered_after(point=hour_ago)
+            self.repository.count_accounts_registered_after(point=hour_ago)
         )
 
         if num_accounts_registered_in_last_hour > 10:
@@ -79,7 +79,7 @@ class UserService:
 
         user_id = str(uuid4())
 
-        return self.datastore.register_user(
+        return self.repository.register_user(
             id=user_id,
             email=user_email,
             password_hash=password_hash,

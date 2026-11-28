@@ -30,6 +30,7 @@ from business.user_service import UserService
 from persistence.datastore import (
     Datastore,
 )
+from persistence.user import UserRepository
 
 logging.basicConfig(
     level=logging.INFO,
@@ -66,7 +67,7 @@ def database_connection(
 def user_service(
     connection: sqlite3.Connection = Depends(database_connection),
 ) -> UserService:
-    return UserService(datastore=Datastore(connection=connection))
+    return UserService(repository=UserRepository(connection=connection))
 
 
 def podcast_service(
