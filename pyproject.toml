@@ -4,30 +4,31 @@ version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "apscheduler>=3.11.1",
-    "certifi>=2026.10.23",
-    "fastapi>=0.141.1",
-    "feedparser==6.0.11",
-    "httpx>=0.28.1",
-    "pwdlib[argon2]>=0.3.1",
-    "pydantic-settings>=2.11.0",
-    "pydantic>=2.13.5",
-    "sentry-sdk>=2.39.0",
-    "uvicorn>=0.37.0",
+  "apscheduler>=3.11.1",
+  "certifi>=2026.10.23",
+  "fastapi>=0.165.0",
+  "feedparser==6.0.11",
+  "httpx2>=2.16.2",
+  "pwdlib[argon2]>=0.3.1",
+  "pydantic>=2.13.5",
+  "pydantic-settings>=2.11.0",
+  "sentry-sdk>=2.39.0",
+  "uvicorn>=0.37.0",
+]
+
+[dependency-groups]
+dev = [
+  "freezegun>=1.5.5",
+  "pytest==8.2.0",
+  "ruff>=0.13.2",
+  "ty>=0.0.107",
+]
+
+[tool.pyrefly]
+project-includes = [
+  "**/*.py*",
+  "**/*.ipynb",
 ]
 
 [tool.pytest.ini_options]
 addopts = "--basetemp=/dev/shm/pytest-podcasticot"
-
-[tool.pyrefly]
-project-includes = [
-    "**/*.py*",
-    "**/*.ipynb",
-]
-[dependency-groups]
-dev = [
-    "pytest==8.2.0",
-    "ruff>=0.13.2",
-    "ty>=0.0.107",
-    "freezegun>=1.5.5",
-]
