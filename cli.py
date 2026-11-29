@@ -1,12 +1,11 @@
 import argparse
-import sqlite3
 from getpass import getpass
 from typing import assert_never
 
 import uvicorn
 
 from business.results import Success, UserNotFound
-from endpoints import closing_connection, get_settings, user_service
+from endpoints import closing_connection, user_service
 from persistence.migration import migrate
 
 if __name__ == "__main__":
@@ -32,9 +31,8 @@ if __name__ == "__main__":
                 workers=1,
             )
         case "migrate":
-            connection = sqlite3.connect(get_settings().db_connection_string)
-            migrate(connection)
-            connection.close()
+            with closing_connection() as connection:
+                migrate(connection)
             print("Applied migrations")
         case "setpass":
             email = input("user email:")
