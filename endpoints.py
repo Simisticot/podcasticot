@@ -2,10 +2,10 @@ import logging
 import secrets
 import sqlite3
 from collections.abc import AsyncGenerator, Generator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import assert_never
+from typing import Annotated, assert_never
 
 import sentry_sdk
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -52,9 +52,12 @@ def get_settings() -> Settings:
     return Settings()
 
 
-def database_connection(
-    settings: Settings = Depends(get_settings),
-) -> Generator[sqlite3.Connection]:
+TheSettings = Annotated[Settings, Depends(get_settings)]
+
+
+@contextmanager
+def closing_connection() -> Generator[sqlite3.Connection]:
+    settings = get_settings()
     connection = sqlite3.connect(settings.db_connection_string, check_same_thread=False)
     try:
         yield connection
@@ -62,19 +65,33 @@ def database_connection(
         connection.close()
 
 
+def database_connection() -> Generator[sqlite3.Connection]:
+    with closing_connection() as connection:
+        yield connection
+
+
+DBConnection = Annotated[sqlite3.Connection, Depends(database_connection)]
+
+
 def user_service(
-    connection: sqlite3.Connection = Depends(database_connection),
+    connection: DBConnection,
 ) -> UserService:
     return UserService(repository=SqliteUserRepository(connection=connection))
 
 
+TheUserService = Annotated[UserService, Depends(user_service)]
+
+
 def podcast_service(
-    connection: sqlite3.Connection = Depends(database_connection),
+    connection: DBConnection,
 ) -> PodcastService:
     return PodcastService(
         repository=SqlitePodcastRepository(connection=connection),
         rss_parser=FeedParserRssParser(),
     )
+
+
+ThePodcastService = Annotated[PodcastService, Depends(podcast_service)]
 
 
 class TooManyRequests(HTTPException):
@@ -93,11 +110,8 @@ class BadRequest(HTTPException):
 
 
 def refresh_all_feeds() -> None:
-    connection = sqlite3.connect(get_settings().db_connection_string)
-    try:
+    with closing_connection() as connection:
         podcast_service(connection=connection).update_all_feeds()
-    finally:
-        connection.close()
 
 
 scheduler = BackgroundScheduler()
@@ -131,8 +145,8 @@ app.add_middleware(
 
 def authenticated_user(
     response: Response,
-    session=Cookie(""),
-    service: UserService = Depends(user_service),
+    service: TheUserService,
+    session: Annotated[str, Cookie()] = "",
 ) -> User:
     result = service.find_user_by_active_session(
         token=session, current_time=datetime.now(UTC)
@@ -147,6 +161,9 @@ def authenticated_user(
 
         case _:
             assert_never(result)
+
+
+AuthenticatedUser = Annotated[User, Depends(authenticated_user)]
 
 
 class Credentials(BaseModel):
@@ -172,8 +189,8 @@ class Registration(BaseModel):
 @app.post("/register")
 def register(
     registration: Registration,
-    service: UserService = Depends(user_service),
-    settings: Settings = Depends(get_settings),
+    service: TheUserService,
+    settings: TheSettings,
 ) -> str:
     if not secrets.compare_digest(
         registration.secret_admission_string, settings.secret_admission_string
@@ -201,7 +218,7 @@ def register(
 def login(
     credentials: Credentials,
     response: Response,
-    service: UserService = Depends(user_service),
+    service: TheUserService,
 ) -> str:
     result = service.get_login_candidate(credentials.email)
     match result:
@@ -243,8 +260,8 @@ def login(
 @app.post("/logout")
 def logout(
     response: Response,
-    user: User = Depends(authenticated_user),
-    service: UserService = Depends(user_service),
+    user: AuthenticatedUser,
+    service: TheUserService,
 ) -> str:
     service.delete_all_sessions(user_id=user.id)
     response.delete_cookie(key="session")
@@ -258,19 +275,19 @@ class PodcastFeed(BaseModel):
 
 @app.get("/me")
 def me(
-    user: User = Depends(authenticated_user),
+    user: AuthenticatedUser,
 ) -> User:
     return user
 
 
 @app.get("/my_feed")
 def my_feed(
+    user: AuthenticatedUser,
+    service: ThePodcastService,
     page: int = 1,
     search: str = "",
     chronological: bool = False,
     feed_id: str | None = None,
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
 ) -> PodcastFeed:
     entries = service.get_user_home_feed(
         user_id=user.id,
@@ -286,8 +303,8 @@ def my_feed(
 def listened(
     episode_id: str,
     seconds_listened: int,
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
+    user: AuthenticatedUser,
+    service: ThePodcastService,
 ) -> str:
     episode_result = service.get_episode(episode_id, user.id)
     match episode_result:
@@ -302,8 +319,8 @@ def listened(
 
 @app.post("/refresh")
 def refresh(
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
+    user: AuthenticatedUser,
+    service: ThePodcastService,
 ) -> str:
     service.update_user_feeds(user.id)
     return "Refreshed all your feeds"
@@ -312,8 +329,8 @@ def refresh(
 @app.post("/subscribe")
 def subscribe(
     feed_url: str,
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
+    user: AuthenticatedUser,
+    service: ThePodcastService,
 ) -> str:
     service.subscribe_user_to_podcast(user.id, feed_url)
     return "Subscribed Successfully"
@@ -325,8 +342,8 @@ class LatestListen(BaseModel):
 
 @app.get("/latest")
 def latest(
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
+    user: AuthenticatedUser,
+    service: ThePodcastService,
 ) -> LatestListen:
     info = service.get_latest_listen_play_info(user.id)
     return LatestListen(play_info=info)
@@ -334,7 +351,7 @@ def latest(
 
 @app.get("/subscribed_feeds")
 def subscribed_feeds(
-    user: User = Depends(authenticated_user),
-    service: PodcastService = Depends(podcast_service),
+    user: AuthenticatedUser,
+    service: ThePodcastService,
 ) -> list[Feed]:
     return service.get_user_subscribed_feeds(user.id)
